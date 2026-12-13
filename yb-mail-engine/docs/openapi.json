@@ -1,0 +1,29 @@
+{
+  "openapi": "3.0.3",
+  "info": { "title": "YB MAIL ENGINE API", "version": "0.1.0", "description": "Central transactional email API for YB TECH COMPANY applications. Authenticate with `Authorization: Bearer ybk.<prefix>.<secret>` (one key per project). A 2xx response means the message was accepted into the queue, NOT that it was delivered." },
+  "servers": [{ "url": "/api/v1" }],
+  "components": {
+    "securitySchemes": { "ProjectKey": { "type": "http", "scheme": "bearer" } },
+    "schemas": {
+      "SendRequest": { "type": "object", "required": ["event_type", "recipient", "template", "idempotency_key"], "properties": {
+        "project_id": { "type": "string", "description": "Optional; must match the key's project." }, "event_type": { "type": "string", "example": "purchase_recovery_code" },
+        "recipient": { "type": "object", "required": ["email"], "properties": { "email": { "type": "string" }, "name": { "type": "string" } } },
+        "template": { "type": "string", "example": "purchase-recovery" }, "locale": { "type": "string", "example": "en" }, "variables": { "type": "object", "additionalProperties": { "type": "string" } },
+        "idempotency_key": { "type": "string", "minLength": 8, "maxLength": 128 }, "business_ref": { "type": "string" }, "priority": { "type": "string", "enum": ["critical", "high", "normal", "low"] }, "expires_in_seconds": { "type": "integer", "minimum": 60, "maximum": 604800 } } },
+      "SendResponse": { "type": "object", "properties": { "id": { "type": "string", "format": "uuid" }, "project_id": { "type": "string" }, "status": { "type": "string", "example": "pending" }, "submitted_at": { "type": "string", "format": "date-time" }, "accepted": { "type": "boolean" }, "duplicate": { "type": "boolean" } } },
+      "Error": { "type": "object", "properties": { "error": { "type": "object", "properties": { "code": { "type": "string" }, "message": { "type": "string" }, "details": { "type": "array", "items": { "type": "string" } } } } } }
+    }
+  },
+  "security": [{ "ProjectKey": [] }],
+  "paths": {
+    "/emails/send": { "post": { "summary": "Queue one email (202 new, 200 duplicate of an earlier request)", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SendRequest" } } } },
+      "responses": { "202": { "description": "Queued", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SendResponse" } } } }, "200": { "description": "Duplicate idempotency key; original returned" }, "400": { "description": "Invalid request" }, "401": { "description": "Bad or missing API key" }, "403": { "description": "Project suspended / wrong project / missing scope" }, "409": { "description": "idempotency_key reused with a different request" }, "422": { "description": "Unknown event type, template or invalid variables" }, "429": { "description": "Rate limit, recipient limit or quota reached (see Retry-After)" } } } },
+    "/emails/bulk": { "post": { "summary": "Queue up to 100 emails; each item succeeds or fails independently (207)", "responses": { "207": { "description": "Per-item results" } } } },
+    "/emails/{id}": { "get": { "summary": "Delivery status and attempts for one of your messages (never the body or codes)", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string", "format": "uuid" } }], "responses": { "200": { "description": "Message status" }, "404": { "description": "Not found (including other projects' messages)" } } } },
+    "/projects/{id}/usage": { "get": { "summary": "Your project's usage and limits (own project only)", "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }], "responses": { "200": { "description": "Usage" }, "403": { "description": "Another project" } } } },
+    "/templates": { "get": { "summary": "Active templates and their approved variables for your project", "responses": { "200": { "description": "Templates" } } } },
+    "/templates/preview": { "post": { "summary": "Render an active template with sample data", "responses": { "200": { "description": "subject, html, text" } } } },
+    "/providers/status": { "get": { "summary": "Whether sending is currently available (coarse)", "responses": { "200": { "description": "sending: available|degraded" } } } },
+    "/health": { "get": { "summary": "Public liveness check (no authentication)", "security": [], "responses": { "200": { "description": "ok" } } } }
+  }
+}

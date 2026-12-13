@@ -1,0 +1,25 @@
+{
+  "name": "yb-mail-engine",
+  "version": "0.1.0",
+  "description": "YB MAIL ENGINE - centralized transactional email infrastructure for YB TECH COMPANY",
+  "type": "module",
+  "private": true,
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node src/server.js",
+    "worker": "node src/workers/run.js",
+    "migrate": "node src/db/migrate-cli.js",
+    "bootstrap-admin": "node src/cli/bootstrap-admin.js",
+    "seed-projects": "node src/cli/seed-projects.js",
+    "test": "node --test --test-concurrency=1 \"tests/*.test.js\"",
+    "check": "node --check src/server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2",
+    "pg": "^8.13.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.2.17"
+  }
+}
